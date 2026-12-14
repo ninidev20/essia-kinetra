@@ -2,6 +2,10 @@
 
 Este paquete genera ciclos de reposo, caminata y carrera a partir de piezas PNG y coordenadas de articulaciones. Incluye un humano de túnica amarilla y un zorro turquesa con gema naranja. Ambos están preparados. Se puede ejecutar todo localmente con Python, NumPy y Pillow.
 
+## Editor web
+
+La carpeta [web/](web/README.md) tiene el editor en el navegador (SvelteKit): capas, articulaciones, ocho direcciones y línea de tiempo, sin cuentas ni servidor. Usa las mismas piezas de recursos/ y el mismo movimientos.json que el generador Python.
+
 ## Inicio rápido
 
 Desde el directorio del proyecto con Python 3.12 y un entorno virtual activo ejecuta
@@ -25,6 +29,7 @@ Cada personaje tiene 24 ciclos de 8 fotogramas. Hay seis hojas transparentes y 3
 | animacion.py | Movimiento de las piezas, proyección, deformación y composición |
 | movimientos.json | Fases, altura, longitud del paso y tiempos por familia |
 | comprobar.py | Comprobaciones de lo exportado |
+| web/ | Editor web en SvelteKit |
 | portatil.py y visor.plantilla | Construcción del visor local |
 | salida/humano/ y salida/zorro/ | Hojas por estado, atlas.json y carpetas png/ |
 | salida/comprobaciones.json | Informe de cada ciclo, apoyos y margen |
