@@ -81,8 +81,8 @@
 </script>
 
 <svelte:head>
-	<title>{NOMBRE} · Kinetra</title>
-	<meta name="description" content="Kinetra: editor de animación 2D en ocho direcciones, en tu navegador y sin registro." />
+	<title>{NOMBRE} · ESSIA Kinetra</title>
+	<meta name="description" content="ESSIA Kinetra: editor de animación 2D en ocho direcciones, en tu navegador y sin registro." />
 </svelte:head>
 
 <svelte:window onkeydown={teclas} />

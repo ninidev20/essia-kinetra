@@ -1,8 +1,8 @@
 {
-  "name": "kinetra-web",
+  "name": "essia-kinetra",
   "version": "0.0.1",
   "private": true,
-  "description": "Editor web de Kinetra: capas, articulaciones, ocho direcciones y línea de tiempo, todo en el navegador.",
+  "description": "ESSIA Kinetra, editor web: capas, articulaciones, ocho direcciones y línea de tiempo, todo en el navegador.",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "imports": {
