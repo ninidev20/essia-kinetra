@@ -4,9 +4,10 @@
 // El repo completo se clona, así que el build puede leer ../recursos y ../movimientos.json.
 export default {
 	worker: {
-		name: 'kinetra',
+		name: 'essia-kinetra',
 		compatibilityDate: '2026-12-01',
-		// Dominio pendiente de decidir (propuesta: kinetra.ninidev20.dev).
+		// Kinetra es parte de ESSIA (decisión de Ricardo, 2026-12-14), con el mismo esquema que Eidos.
+		domains: ['kinetra.essia.ninidev20.dev'],
 		assets: {
 			notFoundHandling: '404-page'
 		}

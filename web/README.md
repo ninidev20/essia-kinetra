@@ -1,4 +1,6 @@
-# Kinetra · editor web
+# ESSIA Kinetra · editor web
+
+Se publica en https://kinetra.essia.ninidev20.dev. Es la cara de Kinetra, una herramienta de [ESSIA](https://github.com/ninidev20/essia-site); el generador Python de la raíz del repo queda como herramienta aparte para automatizar.
 
 Editor de animación 2D en el navegador: capas, articulaciones, ocho direcciones y línea de tiempo. Sin cuentas ni servidor: todo corre en tu navegador, se guarda solo en él y puedes descargar el proyecto como archivo `.kinetra.json` para guardarlo en tu equipo o pasárselo a alguien.
 
