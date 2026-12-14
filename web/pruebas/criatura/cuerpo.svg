@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="0 0 120 96">
+  <!-- Pío, criatura de prueba de Kinetra. Arte propio, AGPL-3.0-or-later como el resto del repo. -->
+  <ellipse cx="60" cy="50" rx="54" ry="40" fill="#2bb5a0" stroke="#145a52" stroke-width="4"/>
+  <ellipse cx="66" cy="62" rx="30" ry="20" fill="#bdf2e6"/>
+  <path d="M24 34q8-10 20-8" fill="none" stroke="#145a52" stroke-width="3" stroke-linecap="round"/>
+</svg>

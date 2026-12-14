@@ -52,3 +52,18 @@ export function invertir(m: Matriz): Matriz {
 export function aCadena(m: Matriz): string {
 	return `matrix(${m.map((v) => +v.toFixed(4)).join(' ')})`;
 }
+
+/** Sesgo horizontal en grados: x' = x + tan(k)·y. */
+export function sesgar(grados: number): Matriz {
+	return [1, 0, Math.tan((grados * Math.PI) / 180), 1, 0, 0];
+}
+
+/** Separa una matriz en traslación, giro, sesgo y escala: M = T·R·K·S. */
+export function descomponer(m: Matriz) {
+	const [a, b, c, d, e, f] = m;
+	const escalaX = Math.hypot(a, b);
+	const rotacion = (Math.atan2(b, a) * 180) / Math.PI;
+	const escalaY = escalaX ? (a * d - b * c) / escalaX : 0;
+	const k = escalaX && escalaY ? (a * c + b * d) / (escalaX * escalaY) : 0;
+	return { x: e, y: f, rotacion, sesgo: (Math.atan(k) * 180) / Math.PI, escalaX, escalaY };
+}

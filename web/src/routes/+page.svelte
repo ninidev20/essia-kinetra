@@ -1,128 +1,205 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import Icono from '#lib/componentes/Icono.svelte';
+	import Inicio from '#lib/componentes/Inicio.svelte';
 	import Lienzo from '#lib/componentes/Lienzo.svelte';
 	import PanelCapas from '#lib/componentes/PanelCapas.svelte';
 	import PanelDireccion from '#lib/componentes/PanelDireccion.svelte';
 	import PanelTransformacion from '#lib/componentes/PanelTransformacion.svelte';
 	import LineaDeTiempo from '#lib/componentes/LineaDeTiempo.svelte';
-	import { Editor } from '#lib/editor.svelte.ts';
-	import { CLAVE, NOMBRE, TEXTURAS } from '#lib/personaje.ts';
-	import { precargar } from '#lib/pixeles.ts';
+	import DialogoExportar from '#lib/componentes/DialogoExportar.svelte';
+	import { Editor, type Herramienta } from '#lib/editor.svelte.ts';
+	import { abrirLocal } from '#lib/almacen.ts';
+	import { ACEPTAR_IMAGENES, guardarArchivo } from '#lib/archivos.ts';
+	import { EXTENSION, leerProyecto, nombreArchivo } from '#lib/motor/proyecto.ts';
+	import { nuevoProyecto } from '#lib/motor/operaciones.ts';
+	import type { Proyecto } from '#lib/motor/tipos.ts';
 
-	const editor = new Editor();
-	let listo = $state(false);
-	let aviso = $state('');
-	let entrada: HTMLInputElement;
+	let editor = $state<Editor | null>(null);
+	let ocupado = $state(false);
+	let avisoInicio = $state('');
+	let entradaProyecto: HTMLInputElement;
+	let entradaImagenes: HTMLInputElement;
+	let exportar: { abrir(): void } | undefined = $state();
 
-	onMount(() => {
-		editor.restaurar();
-		precargar(Object.values(TEXTURAS)).then(() => (listo = true));
-	});
+	function abrirEditor(p: Proyecto, mensaje?: string) {
+		editor = new Editor(p);
+		if (mensaje) editor.avisar(mensaje);
+	}
 
-	// Reproducción: avanza cuadros al ritmo de los FPS elegidos.
+	async function ejemplo() {
+		ocupado = true;
+		try {
+			const { abrirEjemplo } = await import('#lib/personaje.ts');
+			abrirEditor(await abrirEjemplo(), 'Abriste el zorro de ejemplo: es un proyecto normal, puedes cambiarlo todo.');
+		} catch {
+			avisoInicio = 'No pude cargar el ejemplo.';
+		} finally {
+			ocupado = false;
+		}
+	}
+
+	async function abrirArchivo(e: Event) {
+		const archivo = (e.currentTarget as HTMLInputElement).files?.[0];
+		entradaProyecto.value = '';
+		if (!archivo) return;
+		try {
+			const p = leerProyecto(JSON.parse(await archivo.text()));
+			if (typeof p === 'string') throw new Error(p);
+			if (editor) await editor.guardarAhora();
+			abrirEditor(p, `Abriste ${archivo.name}.`);
+		} catch (err) {
+			const texto = err instanceof SyntaxError ? 'Ese archivo no es un proyecto de Kinetra.' : (err as Error).message;
+			if (editor) editor.avisar(texto);
+			else avisoInicio = texto;
+		}
+	}
+
+	async function abrirReciente(id: string) {
+		const p = await abrirLocal(id);
+		if (typeof p === 'string') avisoInicio = p;
+		else abrirEditor(p);
+	}
+
+	async function guardar() {
+		if (!editor) return;
+		await editor.guardarAhora();
+		const blob = new Blob([editor.archivo()], { type: 'application/json' });
+		if (await guardarArchivo(blob, nombreArchivo(editor.proyecto.nombre), 'Proyecto de Kinetra', EXTENSION)) editor.avisar('Guardaste el proyecto en tu equipo.');
+	}
+
+	async function cerrar() {
+		if (!editor) return;
+		await editor.guardarAhora();
+		editor = null;
+		avisoInicio = '';
+	}
+
+	async function nuevo() {
+		if (editor) await editor.guardarAhora();
+		editor = null;
+		avisoInicio = 'Cerraste el proyecto anterior; sigue entre los recientes.';
+	}
+
+	// Reproducción: avanza cuadros al ritmo de los FPS de la animación.
 	$effect(() => {
-		if (!editor.reproduciendo) return;
+		const ed = editor;
+		if (!ed?.reproduciendo) return;
 		let ultimo = performance.now();
 		let acumulado = 0;
 		let raf = requestAnimationFrame(function tic(t) {
 			acumulado += t - ultimo;
 			ultimo = t;
-			const paso = 1000 / editor.fps;
+			const paso = 1000 / ed.anim.fps;
 			while (acumulado >= paso) {
 				acumulado -= paso;
-				if (!editor.bucle && editor.cuadro === editor.cuadros - 1) {
-					editor.reproduciendo = false;
+				if (!ed.anim.bucle && ed.cuadro === ed.anim.cuadros - 1) {
+					ed.reproduciendo = false;
 					return;
 				}
-				editor.irA(editor.cuadro + 1);
+				ed.irA(ed.cuadro + 1);
 			}
 			raf = requestAnimationFrame(tic);
 		});
 		return () => cancelAnimationFrame(raf);
 	});
 
+	const ATAJOS: Record<string, Herramienta> = { v: 'seleccionar', b: 'hueso', r: 'rotar', h: 'mano' };
+
 	function teclas(e: KeyboardEvent) {
-		const enCampo = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+		if (!editor) return;
+		const t = e.target;
+		const enCampo = t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement;
+		const ctrl = e.ctrlKey || e.metaKey;
+		const k = e.key.toLowerCase();
+		if (ctrl && k === 'z') {
 			e.preventDefault();
 			if (e.shiftKey) editor.rehacer();
 			else editor.deshacer();
-		} else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+		} else if (ctrl && k === 'y') {
 			e.preventDefault();
 			editor.rehacer();
-		} else if (!enCampo && e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+		} else if (ctrl && k === 's') {
+			e.preventDefault();
+			guardar();
+		} else if (enCampo || ctrl || e.altKey) return;
+		else if (e.key === ' ' && !(t instanceof HTMLButtonElement)) {
 			e.preventDefault();
 			editor.reproduciendo = !editor.reproduciendo;
-		} else if (!enCampo && e.key === 'ArrowRight') editor.irA(editor.cuadro + 1);
-		else if (!enCampo && e.key === 'ArrowLeft') editor.irA(editor.cuadro - 1);
+		} else if (e.key === 'ArrowRight') editor.irA(editor.cuadro + 1);
+		else if (e.key === 'ArrowLeft') editor.irA(editor.cuadro - 1);
+		else if (e.key === 'Delete' || e.key === 'Backspace') editor.eliminarSeleccion();
+		else if (k === 'k') editor.ponerClave();
+		else if (ATAJOS[k]) editor.herramienta = ATAJOS[k];
 	}
 
-	function exportar() {
-		const url = URL.createObjectURL(editor.exportar());
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `${CLAVE}.kinetra.json`;
-		a.click();
-		URL.revokeObjectURL(url);
-	}
-
-	async function abrir(e: Event) {
-		const archivo = (e.currentTarget as HTMLInputElement).files?.[0];
-		if (!archivo) return;
-		try {
-			aviso = editor.cargar(JSON.parse(await archivo.text())) ?? `Abriste ${archivo.name}.`;
-		} catch {
-			aviso = 'No pude leer ese archivo.';
-		}
-		entrada.value = '';
-		setTimeout(() => (aviso = ''), 4000);
-	}
+	const textoGuardado = $derived(
+		!editor ? '' : editor.estadoGuardado === 'guardado' ? 'Guardado en este navegador' : editor.estadoGuardado === 'guardando' ? 'Guardando…' : 'No se pudo guardar en este navegador'
+	);
 </script>
 
 <svelte:head>
-	<title>{NOMBRE} · ESSIA Kinetra</title>
-	<meta name="description" content="ESSIA Kinetra: editor de animación 2D en ocho direcciones, en tu navegador y sin registro." />
+	<title>{editor ? `${editor.proyecto.nombre} · ESSIA Kinetra` : 'ESSIA Kinetra · Anima personajes 2D en tu navegador'}</title>
+	<meta name="description" content="ESSIA Kinetra: crea animaciones 2D en ocho direcciones con tus propias imágenes y esqueletos, en tu navegador y sin registro." />
 </svelte:head>
 
 <svelte:window onkeydown={teclas} />
 
-<div class="app">
-	<header class="barra">
-		<div class="marca">
-			<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"
-				><path d="M5 4h6v10L21 4h7L16 16l12 12h-7L11 18v10H5z" fill="var(--acento)" /></svg
-			>
-			<h1>Kinetra</h1>
-		</div>
-		<span class="ruta" aria-label="Proyecto">/ {NOMBRE}</span>
-		<span class="guardado" title={editor.guardadoLocal ? 'Guardado en este navegador' : 'Sin guardar'}
-			><Icono nombre="nube" /><span class="oculto">{editor.guardadoLocal ? 'Guardado en este navegador' : 'Sin guardar'}</span></span
-		>
-		<span class="aviso" role="status">{aviso}</span>
-		<div class="acciones">
-			<button class="icono borde" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!editor.puedeDeshacer} onclick={() => editor.deshacer()}
-				><Icono nombre="deshacer" /></button
-			>
-			<button class="icono borde" aria-label="Rehacer" title="Rehacer (Ctrl+Shift+Z)" disabled={!editor.puedeRehacer} onclick={() => editor.rehacer()}
-				><Icono nombre="rehacer" /></button
-			>
-			<button class="icono borde" aria-label="Abrir proyecto" title="Abrir un proyecto .kinetra.json" onclick={() => entrada.click()}
-				><Icono nombre="abrir" /></button
-			>
-			<input bind:this={entrada} type="file" accept=".json,application/json" hidden onchange={abrir} />
-			<button class="exportar" title="Descargar el proyecto a tu equipo" onclick={exportar}><Icono nombre="exportar" /><span>Exportar</span></button>
-		</div>
-	</header>
+<input bind:this={entradaProyecto} type="file" accept={`${EXTENSION},.json,application/json`} hidden onchange={abrirArchivo} />
+<input
+	bind:this={entradaImagenes}
+	type="file"
+	accept={ACEPTAR_IMAGENES}
+	multiple
+	hidden
+	onchange={async (e) => {
+		const archivos = [...(e.currentTarget.files ?? [])];
+		e.currentTarget.value = '';
+		if (archivos.length) await editor?.importar(archivos);
+	}}
+/>
 
-	<aside class="izquierda"><PanelCapas {editor} {listo} /></aside>
-	<main class="centro"><Lienzo {editor} /></main>
-	<aside class="derecha">
-		<PanelDireccion {editor} />
-		<PanelTransformacion {editor} />
-	</aside>
-	<div class="abajo"><LineaDeTiempo {editor} /></div>
-</div>
+{#if !editor}
+	<Inicio
+		{ocupado}
+		oncrear={(nombre, ancho, alto) => abrirEditor(nuevoProyecto(nombre, ancho, alto))}
+		onabrirArchivo={() => entradaProyecto.click()}
+		onabrirReciente={abrirReciente}
+		onejemplo={ejemplo}
+	/>
+	{#if avisoInicio}<p class="aviso-inicio" role="status">{avisoInicio}</p>{/if}
+{:else}
+	{@const ed = editor}
+	<div class="app">
+		<header class="barra">
+			<div class="marca">
+				<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M5 4h6v10L21 4h7L16 16l12 12h-7L11 18v10H5z" fill="var(--acento)" /></svg>
+				<h1>Kinetra</h1>
+			</div>
+			<span class="ruta">/ <input aria-label="Nombre del proyecto" value={ed.proyecto.nombre} onchange={(e) => ed.renombrarProyecto(e.currentTarget.value)} /></span>
+			<span class="guardado" class:error={ed.estadoGuardado === 'error'} title={textoGuardado}><Icono nombre="nube" /><span class="oculto">{textoGuardado}</span></span>
+			<span class="aviso" role="status">{ed.aviso}</span>
+			<div class="acciones">
+				<button class="icono borde" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!ed.puedeDeshacer} onclick={() => ed.deshacer()}><Icono nombre="deshacer" /></button>
+				<button class="icono borde" aria-label="Rehacer" title="Rehacer (Ctrl+Shift+Z)" disabled={!ed.puedeRehacer} onclick={() => ed.rehacer()}><Icono nombre="rehacer" /></button>
+				<span class="sep"></span>
+				<button class="icono borde" aria-label="Proyecto nuevo" title="Proyecto nuevo" onclick={nuevo}><Icono nombre="nuevo" /></button>
+				<button class="icono borde" aria-label="Abrir proyecto" title="Abrir un archivo .kinetra" onclick={() => entradaProyecto.click()}><Icono nombre="abrir" /></button>
+				<button class="icono borde" aria-label="Guardar proyecto" title="Guardar como archivo .kinetra (Ctrl+S)" onclick={guardar}><Icono nombre="guardar" /></button>
+				<button class="icono borde" aria-label="Cerrar proyecto" title="Cerrar el proyecto" onclick={cerrar}><Icono nombre="cerrar" /></button>
+				<button class="exportar" title="Exportar spritesheet, PNG, GIF o proyecto" onclick={() => exportar?.abrir()}><Icono nombre="exportar" /><span>Exportar</span></button>
+			</div>
+		</header>
+
+		<aside class="izquierda"><PanelCapas editor={ed} onimportar={() => entradaImagenes.click()} /></aside>
+		<main class="centro"><Lienzo editor={ed} onimportar={() => entradaImagenes.click()} /></main>
+		<aside class="derecha">
+			<PanelDireccion editor={ed} />
+			<PanelTransformacion editor={ed} />
+		</aside>
+		<div class="abajo"><LineaDeTiempo editor={ed} /></div>
+	</div>
+	<DialogoExportar bind:this={exportar} editor={ed} />
+{/if}
 
 <style>
 	.app {
@@ -155,15 +232,30 @@
 		font-weight: 700;
 	}
 	.ruta {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font-size: 1.1rem;
-		color: var(--texto);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		min-width: 0;
+	}
+	.ruta input {
+		font-size: 1rem;
+		background: transparent;
+		border-color: transparent;
+		width: 16ch;
+		min-width: 0;
+	}
+	.ruta input:hover,
+	.ruta input:focus {
+		border-color: var(--borde);
+		background: var(--panel-2);
 	}
 	.guardado {
 		color: var(--hueso);
 		display: grid;
+	}
+	.guardado.error {
+		color: #ff8a8a;
 	}
 	.aviso {
 		font-size: 0.85rem;
@@ -177,7 +269,12 @@
 	.acciones {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 6px;
+	}
+	.sep {
+		width: 1px;
+		height: 24px;
+		background: var(--borde);
 	}
 	.exportar {
 		display: flex;
@@ -223,8 +320,14 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
+	.aviso-inicio {
+		max-width: 980px;
+		margin: -12px auto 24px;
+		padding: 0 20px;
+		color: var(--tenue);
+	}
 
-	/* Tableta y teléfono: una columna; el lienzo primero, luego tiempo, dirección y capas. */
+	/* Tableta y teléfono: una columna; el lienzo primero, luego tiempo, transformación y capas. */
 	@media (max-width: 960px) {
 		.app {
 			grid-template-columns: minmax(0, 1fr);
@@ -240,7 +343,7 @@
 			border: 0;
 		}
 	}
-	@media (max-width: 480px) {
+	@media (max-width: 600px) {
 		.barra {
 			flex-wrap: wrap;
 			gap: 8px 10px;
@@ -249,22 +352,28 @@
 		h1 {
 			font-size: 1.15rem;
 		}
-		.ruta {
-			font-size: 0.95rem;
+		.ruta input {
+			width: 12ch;
 		}
 		.aviso {
 			order: 5;
 			flex-basis: 100%;
 		}
 		.acciones {
-			margin-left: auto;
+			flex-wrap: wrap;
 			gap: 4px;
+			width: 100%;
+		}
+		.acciones .icono.borde {
+			width: 34px;
+			height: 34px;
+		}
+		.exportar {
+			margin-left: auto;
+			padding: 0 10px;
 		}
 		.exportar span {
 			display: none;
-		}
-		.exportar {
-			padding: 0 10px;
 		}
 	}
 </style>

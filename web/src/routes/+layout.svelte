@@ -74,6 +74,30 @@
 	:global(button.icono.borde) {
 		border: 1px solid var(--borde);
 	}
+	:global(button.primario),
+	:global(button.secundario) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 38px;
+		padding: 0 14px;
+		border-radius: 10px;
+		font-weight: 600;
+	}
+	:global(button.primario) {
+		border: 0;
+		background: var(--acento);
+		color: #1a1030;
+	}
+	:global(button.secundario) {
+		border: 1px solid var(--borde);
+		background: var(--panel-2);
+		font-weight: 500;
+	}
+	:global(button.secundario:hover:not(:disabled)) {
+		border-color: var(--acento);
+	}
 	:global(.panel) {
 		background: var(--panel);
 		border: 1px solid var(--borde);
