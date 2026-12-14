@@ -2,80 +2,131 @@
 	import Icono from './Icono.svelte';
 	import Miniatura from './Miniatura.svelte';
 	import type { Editor } from '#lib/editor.svelte.ts';
-	import { CAPAS, NOMBRE, TEXTURAS } from '#lib/personaje.ts';
+	import type { Hueso } from '#lib/motor/tipos.ts';
 
-	let { editor, listo }: { editor: Editor; listo: boolean } = $props();
-	let abierto = $state(true);
-	const todas = $derived(CAPAS.every((c) => editor.visibles[c.id]));
+	let { editor, onimportar }: { editor: Editor; onimportar: () => void } = $props();
+
+	// La capa de arriba de la lista es la que se dibuja encima, como en cualquier editor.
+	const capas = $derived([...editor.proyecto.capas].reverse());
+	const huesos = $derived(editor.proyecto.huesos);
+	const nombreHueso = (id: string | null) => huesos.find((h) => h.id === id)?.nombre;
+
+	/** Huesos en orden de árbol, con su profundidad. */
+	const arbol = $derived.by(() => {
+		const salida: { h: Hueso; nivel: number }[] = [];
+		const visitar = (padre: string | null, nivel: number) => {
+			for (const h of huesos.filter((x) => x.padre === padre)) {
+				salida.push({ h, nivel });
+				if (nivel < 32) visitar(h.id, nivel + 1);
+			}
+		};
+		visitar(null, 0);
+		// Huesos sueltos de un archivo dañado (padre inexistente) también se listan.
+		for (const h of huesos) if (!salida.some((s) => s.h.id === h.id)) salida.push({ h, nivel: 0 });
+		return salida;
+	});
+	const capaSel = $derived(editor.capaSel);
+	const indice = $derived(capaSel ? editor.proyecto.capas.findIndex((c) => c.id === capaSel.id) : -1);
 </script>
 
 <section class="panel capas" aria-labelledby="titulo-capas">
 	<header>
 		<h2 id="titulo-capas">Capas</h2>
-		<button class="icono borde" disabled title="Agregar capas llega en una próxima versión" aria-label="Agregar capa (próximamente)"
-			><Icono nombre="mas" tam={18} /></button
-		>
+		<div class="botones">
+			<button class="icono borde" title="Importar imágenes como capas nuevas" aria-label="Importar imágenes" onclick={onimportar}><Icono nombre="mas" tam={18} /></button>
+		</div>
 	</header>
-	<ul role="tree" aria-label="Capas del personaje">
-		<li role="treeitem" aria-expanded={abierto} aria-selected="false">
-			<div class="fila raiz">
-				<button class="icono plegar" class:cerrado={!abierto} aria-label={abierto ? 'Plegar' : 'Desplegar'} onclick={() => (abierto = !abierto)}
-					><Icono nombre="chevron" tam={16} /></button
-				>
-				<span class="mini"><Miniatura pose={editor.poseDe('E', 0, 'quieto')} /></span>
-				<span class="nombre">{NOMBRE}</span>
-				<button
-					class="icono ojo"
-					class:apagado={!todas}
-					aria-label={todas ? 'Ocultar todas las capas' : 'Mostrar todas las capas'}
-					onclick={() => editor.alternarTodas()}><Icono nombre={todas ? 'ojo' : 'ojo-cerrado'} /></button
-				>
-			</div>
-			{#if abierto}
-				<ul role="group">
-					{#each CAPAS as c (c.id)}
-						<li role="treeitem" aria-selected={editor.seleccion === c.id} class:sel={editor.seleccion === c.id}>
-							<div class="fila">
-								<button class="elegir" onclick={() => (editor.seleccion = c.id)}>
-									<span class="mini"><Miniatura textura={TEXTURAS[c.miniatura]} {listo} /></span>
-									<span class="nombre">{c.nombre}</span>
-								</button>
-								<button
-									class="icono ojo"
-									class:apagado={!editor.visibles[c.id]}
-									aria-label={`${editor.visibles[c.id] ? 'Ocultar' : 'Mostrar'} ${c.nombre}`}
-									aria-pressed={!editor.visibles[c.id]}
-									onclick={() => editor.alternarVisible(c.id)}
-									><Icono nombre={editor.visibles[c.id] ? 'ojo' : 'ojo-cerrado'} /></button
-								>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</li>
-	</ul>
+	<div class="barra" role="toolbar" aria-label="Acciones de capa">
+		<button class="icono" title="Duplicar capa" aria-label="Duplicar capa" disabled={!capaSel} onclick={() => editor.duplicarCapa()}><Icono nombre="copiar" tam={18} /></button>
+		<button class="icono" title="Subir capa (dibujar encima)" aria-label="Subir capa" disabled={!capaSel || indice === editor.proyecto.capas.length - 1} onclick={() => capaSel && editor.moverCapa(capaSel.id, 1)}><Icono nombre="subir" tam={18} /></button>
+		<button class="icono" title="Bajar capa (dibujar debajo)" aria-label="Bajar capa" disabled={!capaSel || indice <= 0} onclick={() => capaSel && editor.moverCapa(capaSel.id, -1)}><Icono nombre="bajar" tam={18} /></button>
+		<button class="icono" title="Borrar la capa o el hueso elegido (Supr)" aria-label="Borrar selección" disabled={!editor.seleccion} onclick={() => editor.eliminarSeleccion()}><Icono nombre="basura" tam={18} /></button>
+	</div>
+
+	{#if capas.length === 0}
+		<p class="vacio">Sin capas todavía. Usa + para importar PNG, WebP o SVG.</p>
+	{:else}
+		<ul aria-label="Capas del proyecto">
+			{#each capas as c (c.id)}
+				{@const sel = editor.seleccion?.tipo === 'capa' && editor.seleccion.id === c.id}
+				<li class:sel>
+					<div class="fila">
+						<button class="elegir" aria-pressed={sel} onclick={() => editor.elegir({ tipo: 'capa', id: c.id })}>
+							<span class="mini"><Miniatura imagen={c.imagen ? editor.proyecto.imagenes[c.imagen] : null} /></span>
+							<span class="textos">
+								<span class="nombre">{c.nombre}</span>
+								{#if c.hueso}<span class="sub"><Icono nombre="vinculo" tam={12} /> {nombreHueso(c.hueso)}</span>{/if}
+							</span>
+						</button>
+						<button
+							class="icono ojo"
+							class:apagado={!c.visible}
+							aria-label={`${c.visible ? 'Ocultar' : 'Mostrar'} ${c.nombre}`}
+							aria-pressed={!c.visible}
+							onclick={() => editor.alternarVisible(c.id)}><Icono nombre={c.visible ? 'ojo' : 'ojo-cerrado'} /></button
+						>
+					</div>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	<h3>Huesos</h3>
+	{#if arbol.length === 0}
+		<p class="vacio">Sin esqueleto. Elige la herramienta de hueso y arrastra en el lienzo.</p>
+	{:else}
+		<ul aria-label="Esqueleto">
+			{#each arbol as { h, nivel } (h.id)}
+				{@const sel = editor.seleccion?.tipo === 'hueso' && editor.seleccion.id === h.id}
+				<li class:sel style:--nivel={nivel}>
+					<div class="fila hueso">
+						<button class="elegir" aria-pressed={sel} onclick={() => editor.elegir({ tipo: 'hueso', id: h.id })}>
+							<span class="icono-hueso"><Icono nombre="hueso" tam={18} /></span>
+							<span class="nombre">{h.nombre}</span>
+						</button>
+					</div>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </section>
 
 <style>
 	.capas {
 		overflow: auto;
 	}
+	.botones {
+		display: flex;
+		gap: 4px;
+	}
+	.barra {
+		display: flex;
+		gap: 2px;
+		margin: -4px 0 8px;
+	}
+	.barra button.icono {
+		width: 32px;
+		height: 32px;
+	}
+	h3 {
+		margin: 14px 0 8px;
+		font-size: 0.95rem;
+		font-weight: 600;
+	}
 	ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 	}
-	ul[role='group'] {
-		margin-left: 22px;
-		border-left: 1px solid var(--borde);
-	}
 	.fila {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 5px 6px;
+		padding: 4px 6px;
 		border-radius: 8px;
+	}
+	.hueso {
+		padding-left: calc(6px + var(--nivel) * 14px);
 	}
 	li.sel > .fila {
 		background: var(--acento-fondo);
@@ -93,19 +144,37 @@
 	}
 	.mini {
 		flex: none;
-		width: 44px;
-		height: 44px;
+		width: 40px;
+		height: 40px;
 		border-radius: 8px;
 		background: var(--panel-2);
 		border: 1px solid var(--borde);
 		overflow: hidden;
 		display: grid;
+		padding: 3px;
+	}
+	.icono-hueso {
+		color: var(--hueso);
+		display: grid;
+	}
+	.textos {
+		display: grid;
+		min-width: 0;
+		flex: 1;
 	}
 	.nombre {
-		flex: 1;
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.sub {
+		font-size: 0.75rem;
+		color: var(--tenue);
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		overflow: hidden;
 		white-space: nowrap;
 	}
 	.ojo {
@@ -114,10 +183,9 @@
 	.ojo.apagado {
 		color: var(--tenue);
 	}
-	.plegar :global(svg) {
-		transition: rotate 0.15s;
-	}
-	.plegar.cerrado :global(svg) {
-		rotate: -90deg;
+	.vacio {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--tenue);
 	}
 </style>

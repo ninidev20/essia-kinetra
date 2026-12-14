@@ -1,6 +1,17 @@
 <script lang="ts" module>
 	// Iconos propios, trazados a mano: sin paquetes de iconos.
 	const TRAZOS = {
+		imagen: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 16M15.5 9.5a1 1 0 1 0 0-.01',
+		basura: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+		copiar: 'M8 8h12v12H8zM16 8V4H4v12h4',
+		subir: 'M12 19V5M6 11l6-6 6 6',
+		bajar: 'M12 5v14M6 13l6 6 6-6',
+		guardar: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
+		cerrar: 'M6 6l12 12M18 6L6 18',
+		nuevo: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6',
+		espejo: 'M12 3v18M9 7L4 12l5 5zM15 7l5 5-5 5z',
+		llave: 'M12 3l7 9-7 9-7-9z',
+		vinculo: 'M10 14l4-4M8.5 11.5L6 14a3 3 0 0 0 4 4l2.5-2.5M15.5 12.5L18 10a3 3 0 0 0-4-4l-2.5 2.5',
 		seleccionar: 'M5 3l14 7-6.2 1.8L11 18z',
 		hueso: 'M7.6 14.6l8.8-6.2M6 19a2.4 2.4 0 1 0 0-4.8A2.4 2.4 0 0 0 6 19zM18 9.8A2.4 2.4 0 1 0 18 5a2.4 2.4 0 0 0 0 4.8z',
 		rotar: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5',

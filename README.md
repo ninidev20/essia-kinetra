@@ -2,12 +2,12 @@
 
 Anima personajes 2D en ocho direcciones, en tu navegador.
 
-Kinetra es una herramienta de [ESSIA](https://github.com/ninidev20/essia-site), una familia de herramientas creativas open source de NiniDev20. Su cara es el editor web: capas, articulaciones, ocho direcciones y línea de tiempo, sin cuenta ni servidor.
+Kinetra es una herramienta de [ESSIA](https://github.com/ninidev20/essia-site), una familia de herramientas creativas open source de NiniDev20. Su cara es el editor web: creas tu personaje desde cero con capas, esqueleto, fotogramas clave y ocho direcciones, y exportas hojas de sprites, PNG o GIF, sin cuenta ni servidor.
 
 - **Editor web:** la carpeta [web/](web/README.md) (SvelteKit). Se publica en https://kinetra.essia.ninidev20.dev.
 - **Generador Python:** herramienta aparte para automatizar. Genera desde la terminal las hojas de sprites, los atlas y el visor. Es lo que describe el resto de este README.
 
-Los dos usan las mismas piezas de recursos/ y el mismo movimientos.json.
+El generador usa las piezas de recursos/ y movimientos.json; el editor web las usa solo para el zorro de ejemplo.
 
 ## Generador Python
 

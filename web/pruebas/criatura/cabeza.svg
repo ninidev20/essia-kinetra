@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="84" viewBox="0 0 84 84">
+  <!-- Pío, criatura de prueba de Kinetra. Arte propio. -->
+  <path d="M30 10q6-10 12 0q6-10 10 2" fill="#f7c948" stroke="#8a6a00" stroke-width="3"/>
+  <circle cx="38" cy="44" r="30" fill="#2bb5a0" stroke="#145a52" stroke-width="4"/>
+  <circle cx="48" cy="38" r="9" fill="#fff" stroke="#145a52" stroke-width="2"/>
+  <circle cx="51" cy="38" r="4.5" fill="#101820"/>
+  <path d="M64 46l18 6-18 7z" fill="#f79a3e" stroke="#9a4d08" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

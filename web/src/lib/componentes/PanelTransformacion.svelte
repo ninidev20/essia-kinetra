@@ -1,48 +1,141 @@
 <script lang="ts">
+	import Icono from './Icono.svelte';
 	import type { Editor } from '#lib/editor.svelte.ts';
-	import { pivoteBase } from '#lib/kinetra/pose.ts';
-	import type { Transformacion } from '#lib/kinetra/tipos.ts';
-	import { CAPAS, RIG } from '#lib/personaje.ts';
+	import { descendientes } from '#lib/motor/operaciones.ts';
+	import { ACEPTAR_IMAGENES } from '#lib/archivos.ts';
+	import type { Propiedad } from '#lib/motor/tipos.ts';
 
 	let { editor }: { editor: Editor } = $props();
 
-	const pivote = $derived(pivoteBase(RIG, editor.vista.vista, editor.seleccion));
-	const t = $derived(editor.transformacion);
-	const nombre = $derived(CAPAS.find((c) => c.id === editor.seleccion)?.nombre ?? '');
-	const f = (n: number) => n.toFixed(2);
+	const capa = $derived(editor.capaSel);
+	const hueso = $derived(editor.huesoSel);
+	const montaje = $derived(editor.modo === 'montaje');
+	const f = (n: number) => +n.toFixed(2);
+	let entrada = $state<HTMLInputElement>();
+	let soloDireccion = false;
 
-	function cambiar(campo: keyof Transformacion | 'posX' | 'posY', valor: number) {
-		if (!Number.isFinite(valor) || !pivote) return;
-		if (campo === 'posX') editor.transformar({ x: valor - pivote[0] });
-		else if (campo === 'posY') editor.transformar({ y: valor - pivote[1] });
-		else editor.transformar({ [campo]: valor });
+	function cambiar(prop: Propiedad, valor: number) {
+		if (Number.isFinite(valor)) editor.fijar({ [prop]: valor });
 	}
+	function elegirImagen(solo: boolean) {
+		soloDireccion = solo;
+		entrada?.click();
+	}
+	const padresPosibles = $derived(hueso ? editor.proyecto.huesos.filter((h) => !descendientes(editor.proyecto, hueso.id).has(h.id)) : []);
 </script>
+
+{#snippet numero(etiqueta: string, prop: Propiedad, paso = 1, escala = 1)}
+	<label
+		><span>{etiqueta}</span><input
+			type="number"
+			step={paso}
+			value={f(editor.valor(prop) * escala)}
+			onchange={(e) => cambiar(prop, +e.currentTarget.value / escala)}
+		/></label
+	>
+{/snippet}
 
 <section class="panel" aria-labelledby="titulo-transf">
 	<header>
 		<h2 id="titulo-transf">Transformación</h2>
-		<span class="capa">{nombre} · {editor.vista.vista}</span>
+		<span class="capa">{montaje ? 'Reposo' : `Clave · cuadro ${editor.cuadro + 1}`}</span>
 	</header>
-	{#if pivote}
+	{#if capa || hueso}
+		{@const sel = editor.seleccion!}
+		<label class="nombre"
+			><span class="oculto">Nombre</span><input
+				type="text"
+				value={capa?.nombre ?? hueso?.nombre}
+				onchange={(e) => editor.renombrar(sel, e.currentTarget.value)}
+			/></label
+		>
 		<div class="campos">
 			<span class="etq">Posición</span>
-			<label><span>X</span><input type="number" step="1" value={f(pivote[0] + t.x)} onchange={(e) => cambiar('posX', +e.currentTarget.value)} /></label>
-			<label><span>Y</span><input type="number" step="1" value={f(pivote[1] + t.y)} onchange={(e) => cambiar('posY', +e.currentTarget.value)} /></label>
-
+			{@render numero('X', 'x')}
+			{@render numero('Y', 'y')}
 			<span class="etq">Rotación</span>
-			<label class="ancho"
-				><span class="oculto">Grados</span><input type="number" step="1" value={f(t.rotacion)} onchange={(e) => cambiar('rotacion', +e.currentTarget.value)} /><span
-					class="unidad">°</span
-				></label
-			>
-
-			<span class="etq">Escala</span>
-			<label><span>X</span><input type="number" step="0.05" value={f(t.escalaX)} onchange={(e) => cambiar('escalaX', +e.currentTarget.value)} /></label>
-			<label><span>Y</span><input type="number" step="0.05" value={f(t.escalaY)} onchange={(e) => cambiar('escalaY', +e.currentTarget.value)} /></label>
+			{@render numero('°', 'rotacion')}
+			{#if capa}
+				{@render numero('Sesgo', 'sesgo')}
+				<span class="etq">Escala</span>
+				{@render numero('X', 'escalaX', 0.05)}
+				{@render numero('Y', 'escalaY', 0.05)}
+				<span class="etq">Opacidad</span>
+				{@render numero('%', 'opacidad', 5, 100)}
+				<span></span>
+			{:else if hueso}
+				{@render numero('Escala', 'escala', 0.05)}
+				{#if montaje}
+					<span class="etq">Largo</span>
+					<label
+						><span>px</span><input
+							type="number"
+							step="1"
+							min="1"
+							value={f(hueso.largo)}
+							onchange={(e) => +e.currentTarget.value > 0 && editor.fijar({ largo: +e.currentTarget.value } as never)}
+						/></label
+					>
+					<span></span>
+				{/if}
+			{/if}
 		</div>
+
+		{#if capa}
+			<div class="grupo">
+				<label class="fila"
+					><span>Hueso</span><select value={capa.hueso ?? ''} onchange={(e) => editor.vincular(e.currentTarget.value || null)}>
+						<option value="">Ninguno (lienzo)</option>
+						{#each editor.proyecto.huesos as h (h.id)}<option value={h.id}>{h.nombre}</option>{/each}
+					</select></label
+				>
+				{#if montaje}
+					<div class="campos dos">
+						<span class="etq">Pivote</span>
+						<label
+							><span>X</span><input type="number" step="1" value={f(capa.pivoteX)} onchange={(e) => editor.editarCapaReposo({ pivoteX: +e.currentTarget.value })} /></label
+						>
+						<label
+							><span>Y</span><input type="number" step="1" value={f(capa.pivoteY)} onchange={(e) => editor.editarCapaReposo({ pivoteY: +e.currentTarget.value })} /></label
+						>
+					</div>
+				{/if}
+				<div class="imagen">
+					<span class="etq">Imagen{capa.imagenes[editor.direccion] ? ` propia en ${editor.direccion}` : ''}</span>
+					<div class="acciones">
+						<button class="secundario" onclick={() => elegirImagen(false)}><Icono nombre="imagen" tam={16} /> Cambiar</button>
+						<button class="secundario" title={`Usar otra imagen solo mirando hacia ${editor.direccion}`} onclick={() => elegirImagen(true)}>Solo {editor.direccion}</button>
+						{#if capa.imagenes[editor.direccion]}
+							<button class="icono" aria-label={`Quitar la imagen propia de ${editor.direccion}`} title={`Quitar la imagen propia de ${editor.direccion}`} onclick={() => editor.quitarImagenDireccion()}
+								><Icono nombre="cerrar" tam={16} /></button
+							>
+						{/if}
+					</div>
+					<input
+						bind:this={entrada}
+						type="file"
+						accept={ACEPTAR_IMAGENES}
+						hidden
+						onchange={(e) => {
+							const a = e.currentTarget.files?.[0];
+							if (a) editor.cambiarImagen(a, soloDireccion);
+							e.currentTarget.value = '';
+						}}
+					/>
+				</div>
+			</div>
+		{:else if hueso && montaje}
+			<div class="grupo">
+				<label class="fila"
+					><span>Padre</span><select value={hueso.padre ?? ''} onchange={(e) => editor.cambiarPadre(e.currentTarget.value || null)}>
+						<option value="">Ninguno (raíz)</option>
+						{#each padresPosibles as h (h.id)}<option value={h.id}>{h.nombre}</option>{/each}
+					</select></label
+				>
+			</div>
+		{/if}
 	{:else}
-		<p class="vacio">{nombre} no se dibuja mirando hacia {editor.direccion}.</p>
+		<p class="vacio">Elige una capa o un hueso para ver su posición, giro y escala.</p>
 	{/if}
 </section>
 
@@ -51,11 +144,18 @@
 		font-size: 0.8rem;
 		color: var(--tenue);
 	}
+	.nombre {
+		display: block;
+		margin-bottom: 10px;
+	}
+	.nombre input {
+		width: 100%;
+	}
 	.campos {
 		display: grid;
 		grid-template-columns: auto 1fr 1fr;
 		align-items: center;
-		gap: 10px 10px;
+		gap: 10px;
 	}
 	.etq {
 		color: var(--tenue);
@@ -70,14 +170,32 @@
 	label span {
 		color: var(--tenue);
 		font-size: 0.85rem;
+		flex: none;
 	}
-	.ancho {
-		grid-column: span 2;
-		max-width: calc(50% + 8px);
-	}
-	input {
+	input,
+	select {
 		width: 100%;
 		min-width: 0;
+	}
+	.grupo {
+		display: grid;
+		gap: 10px;
+		margin-top: 12px;
+		padding-top: 12px;
+		border-top: 1px solid var(--borde);
+	}
+	.fila span {
+		width: 56px;
+	}
+	.imagen {
+		display: grid;
+		gap: 6px;
+	}
+	.acciones {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		flex-wrap: wrap;
 	}
 	.oculto {
 		position: absolute;
