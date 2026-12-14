@@ -1,0 +1,5 @@
+salida/
+.venv/
+__pycache__/
+*.pyc
+Kinetra-visor.html

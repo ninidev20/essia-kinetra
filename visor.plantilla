@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinetra · Estudio de locomoción</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#f8f6ed;--txt:#15383c;--s:#577072;--bord:#d3ddd5;--ac:#116c68;--mint:#daeee1}
+body{margin:0;background:var(--bg);font:15px/1.45 system-ui,sans-serif;color:var(--txt)}
+main{width:min(1040px,94%);margin:28px auto}
+header,.row,.bar,.top,.bottom{display:flex;align-items:center;gap:12px}
+header{padding-bottom:14px;border-bottom:1px solid var(--bord);justify-content:space-between}
+.brand{font:700 27px Georgia,serif;letter-spacing:3px}
+.brand i{display:inline-block;width:14px;height:18px;background:#e9a448;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);margin-right:10px}
+small,h2,.tag{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:750;color:var(--s)}
+h2{margin:0 0 11px}h1{font:400 clamp(30px,4vw,46px)/1.18 Georgia,serif;margin:0}
+.top{justify-content:space-between;margin:26px 0 18px}
+button,select{border:1px solid var(--bord);background:#fffef9;color:var(--txt);font:600 14px system-ui,sans-serif;padding:10px 14px;border-radius:10px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--ac)}button[aria-pressed=true],.main{background:var(--ac);color:white;border-color:var(--ac)}
+button:focus-visible,select:focus-visible{outline:3px solid #e6973c;outline-offset:1px}
+.layout{display:grid;grid-template-columns:1fr 262px;gap:16px}
+.work{background:#fffef9;border:1px solid var(--bord);border-radius:18px;overflow:hidden}
+.stage{background:radial-gradient(ellipse at 50% 38%,#f4f6e9,#dbece5);position:relative}
+canvas{width:100%;display:block}
+.badge{position:absolute;top:13px;left:14px;background:#ffffffb8;font-size:12px;padding:5px 10px;border-radius:7px;color:var(--ac);font-weight:700}
+#tempo{position:absolute;top:16px;right:14px;color:var(--s);font:12px monospace}
+.bar{gap:7px}.bar button{flex:1}
+aside{padding:20px 18px;background:#fffef9;border:1px solid var(--bord);border-radius:18px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;padding:8px 5px;min-height:51px}
+nav b{font:22px system-ui,sans-serif}
+#center{display:grid;place-items:center;font-size:11px;letter-spacing:1px;color:var(--s)}
+hr{border:none;border-top:1px solid var(--bord);margin:19px 0}
+label{display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer;font-size:14px}
+input{accent-color:var(--ac);cursor:pointer}input[type=checkbox]{width:18px;height:18px}
+.bottom{padding:12px 15px;gap:7px}
+.bottom button{padding:6px 10px}
+#play{min-width:86px}
+#slider{min-width:40px;width:100%}
+output{font:600 12px monospace;white-space:nowrap}
+#speed{padding:5px 7px}
+#note{font-size:12px;line-height:1.6;color:var(--s);margin:16px 0 0}
+#wrap{margin:0;font-size:13px;line-height:1.6;color:var(--s)}
+.status{font-size:12px;padding:4px 16px 14px;color:var(--s)}
+@media(max-width:745px){main{margin-top:12px}.layout{grid-template-columns:1fr;gap:10px}
+.top{display:block;margin:14px 0 12px}h1{font-size:29px;margin:0 0 13px}.brand{font-size:21px}
+aside{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px}.options{padding-left:11px;border-left:1px solid var(--bord)}
+aside>hr{display:none}#wrap{display:none}#note{margin-top:10px}nav{gap:3px}nav button{min-height:40px;flex-direction:column;gap:0;font-size:10px;padding:4px}nav b{font-size:16px}label{font-size:13px;padding:3px 0;gap:4px}
+header small{font-size:9px;letter-spacing:1px}.bottom{gap:4px;padding:9px 6px}#play{min-width:65px}.bottom button{font-size:12px;padding:6px 8px}#tempo{font-size:10px;top:10px;right:8px}.badge{font-size:10px;left:7px;top:6px}.status{padding:1px 9px 9px;font-size:11px}#speed{font-size:12px}#slider{margin:0}h2{margin-bottom:6px;font-size:10px}.bar button{font-size:13px}}
+</style>
+<main>
+<header><div class="brand"><i></i>KINETRA</div><small>Animación 2D</small></header>
+<div class="top"><h1>Locomoción</h1><div class="bar" id="actions"><button data-state="quieto">Reposo</button><button data-state="caminar">Caminar</button><button data-state="correr">Correr</button></div></div>
+<div class="layout">
+<section class="work">
+<div class="stage"><canvas id="stage" width="1320" height="780" aria-label="Vista de los personajes animados"></canvas><span class="badge" id="heading"></span><span id="tempo"></span></div>
+<div class="bottom">
+<button class="main" id="play">Pausar</button>
+<button id="prev" aria-label="Fotograma anterior">◀</button>
+<input type="range" min="0" max="7" value="0" id="slider" aria-label="Fotograma">
+<button id="next" aria-label="Fotograma siguiente">▶</button>
+<output id="step"></output>
+<select id="speed" aria-label="Velocidad"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select>
+</div>
+<div class="status" id="status" role="status"></div>
+</section>
+<aside>
+<div><h2>Dirección</h2><nav id="dirs" aria-label="Rumbo"></nav><hr><p id="wrap">Selecciona un rumbo para comparar las poses. El punto del suelo marca el origen de cada personaje.</p></div>
+<hr>
+<div class="options"><h2>Inspección</h2>
+<label><input type="checkbox" id="bones">Articulaciones</label>
+<label><input type="checkbox" id="contacts" checked>Apoyos</label>
+<label><input type="checkbox" id="floor" checked>Suelo móvil</label>
+<label><input type="checkbox" id="spin">Giro automático</label>
+<div id="more" hidden><select id="actor" aria-label="Personaje"></select></div>
+</div></aside>
+</div>
+<p id="note">Los puntos verdes marcan los apoyos programados. La cuadrícula se desplaza con la velocidad de cada ciclo. La barra espaciadora pausa la animación y las flechas recorren los fotogramas.</p>
+</main>
+<script src="datos.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), ctx=$('stage').getContext('2d');
+const datos=window.KINETRA, NAMES={N:'Norte',NE:'Noreste',E:'Este',SE:'Sureste',S:'Sur',SW:'Suroeste',W:'Oeste',NW:'Noroeste'};
+const orden=['N','NE','E','SE','S','SW','W','NW'], botones=[...document.querySelectorAll('[data-state]')];
+const btns={}, loaded=new Map();
+let state='caminar',dir='E',frame=0,playing=true,t=0,cycle=0,epoch=0;
+function images(key){
+ if(!loaded.has(key)){
+   const im=new Image();
+   im.onload=draw;
+   im.onerror=()=>{$('status').textContent='Falta la hoja '+key;};
+   loaded.set(key,im);im.src=window.IMAGENES?.[key]||key;
+ }
+ return loaded.get(key)
+}
+function update(){
+ for(const b of botones)b.setAttribute('aria-pressed',String(b.dataset.state===state));
+ for(const d in btns)btns[d].setAttribute('aria-pressed',String(d===dir));
+ $('heading').textContent=NAMES[dir]+' · '+dir;
+ $('tempo').textContent=ms()+' ms / cuadro';
+ $('play').textContent=playing?'Pausar':'Reproducir';
+ $('slider').value=frame;
+ $('step').textContent=(frame+1)+' / 8';
+}
+const getRow=a=>a.animaciones[state+'/'+dir];
+const ms=()=>getRow(datos[0]).ms;
+const actors=()=>datos.length>2?[datos[Number($('actor').value)]]:datos;
+function dot(x,y,r,c,edge){
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();
+ if(edge){ctx.strokeStyle=edge;ctx.lineWidth=1.3;ctx.stroke()}
+}
+function line(a,b,c,w=1){ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
+function draw(){
+ update();
+ ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,660,390);ctx.imageSmoothingQuality='high';
+ const active=actors(), count=active.length, area=660/count, info=[];
+ active.forEach((act,j)=>{
+  const row=getRow(act), c=row.fotogramas[frame], img=images(act.actor+'/'+row.imagen);
+  const [ax,ay]=act.pivote, [x,y,w,h]=c.rect, cx=area*(j+.5), k=1.22;
+  ctx.save();ctx.beginPath();ctx.rect(area*j,10,area,365);ctx.clip();
+  ctx.translate(cx-ax*k,305-ay*k);ctx.scale(k,k);
+  if($('floor').checked){
+   const amount=cycle*8+frame, vx=(-row.avance_px[0]*amount)%32,vy=(-row.avance_px[1]*amount)%16;
+   for(let i=-8;i<=8;i++){
+    line([ax+i*32+vx,ay-29],[ax+i*32+vx,ay+29],'#166e6317',.65);
+    if(Math.abs(16*i+vy)<30)line([ax-168,ay+16*i+vy],[ax+168,ay+16*i+vy],'#166e631f',.65);
+   }
+  }
+  ctx.beginPath();ctx.ellipse(ax,ay,53,8,0,0,Math.PI*2);ctx.fillStyle='#073b3a19';ctx.fill();
+  if(img.complete&&img.naturalWidth)ctx.drawImage(img,x,y,w,h,0,0,256,256);
+  if($('bones').checked)for(const chain of c.cadenas){
+    const points=chain.puntos;
+    for(let q=1;q<points.length;q++){
+     line(points[q-1],points[q],'#17303b',4);line(points[q-1],points[q],chain.color,2.15)
+    }
+    for(const p of points)dot(...p,2.75,chain.color,'#17303b')
+  }
+  const feet=Object.values(c.plantas).filter(p=>p.apoyo);
+  if($('contacts').checked){
+   for(const foot of feet)dot(...foot.xy,3.3,'#92ffba','#005d50');
+   line([ax-3,ay],[ax+3,ay],'#a86219',1);line([ax,ay-3],[ax,ay+3],'#a86219',1)
+  }
+  ctx.restore();ctx.fillStyle='#16383b';ctx.textAlign='center';ctx.font='bold 17px system-ui';
+  const name=act.actor[0].toUpperCase()+act.actor.slice(1);
+  ctx.fillText(name,cx,366);
+  info.push(name+' · '+(feet.length?feet.length+(feet.length===1?' apoyo':' apoyos'):'en vuelo'));
+ });
+ $('status').textContent=info.join('     /     ');
+}
+function pauseAt(i){playing=false;frame=(i+8)%8;t=0;draw()}
+function toggle(){playing=!playing;draw()}
+function newDir(d){dir=d;cycle=0;draw()}
+for(const [d,arrow] of [['NW','↖'],['N','↑'],['NE','↗'],['W','←'],['',''],['E','→'],['SW','↙'],['S','↓'],['SE','↘']]){
+ const b=document.createElement(d?'button':'div');
+ if(d){b.innerHTML='<b>'+arrow+'</b>'+d;b.title=NAMES[d];b.setAttribute('aria-label',NAMES[d]);b.onclick=()=>{$('spin').checked=false;newDir(d)};btns[d]=b}
+ else{b.id='center';b.textContent='8D'}
+ $('dirs').append(b)
+}
+if(datos.length>2){
+ $('more').hidden=false;
+ datos.forEach((a,j)=>{const o=document.createElement('option');o.textContent=a.actor;o.value=j;$('actor').append(o)});
+ $('actor').onchange=draw;
+}
+for(const b of botones)b.onclick=()=>{state=b.dataset.state;cycle=0;t=0;frame=0;draw()};
+$('play').onclick=toggle;$('prev').onclick=()=>pauseAt(frame-1);$('next').onclick=()=>pauseAt(frame+1);
+$('slider').oninput=e=>pauseAt(Number(e.target.value));
+for(const id of ['bones','contacts','floor','spin'])$(id).onchange=draw;
+document.addEventListener('keydown',e=>{
+ if(/INPUT|SELECT|BUTTON/.test(e.target.tagName))return;
+ if(e.key===' '){e.preventDefault();toggle()}
+ if(e.key==='ArrowLeft')pauseAt(frame-1);if(e.key==='ArrowRight')pauseAt(frame+1)
+});
+function tick(now){
+ if(playing&&epoch){
+  t+=Math.min(120,now-epoch)*Number($('speed').value);
+  if(t>=ms()){
+   while(t>=ms()){
+    t-=ms();frame=(frame+1)%8;
+    if(!frame){cycle++;if($('spin').checked&&cycle*8*ms()>=1550){dir=orden[(orden.indexOf(dir)+1)%8];cycle=0}}
+   }
+   draw()
+  }
+ }
+ epoch=now;requestAnimationFrame(tick)
+}
+draw();requestAnimationFrame(tick);
+</script>
+</html>
