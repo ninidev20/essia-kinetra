@@ -15,11 +15,12 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "bun herramientas/construir.ts",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "deploy": "bun run build && cf deploy build"
+    "deploy": "bun run build && cf deploy build",
+    "prueba:rutas": "bun pruebas/rutas-base.ts"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^4.0.1",

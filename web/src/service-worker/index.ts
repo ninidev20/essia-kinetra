@@ -4,8 +4,12 @@
 import { self as sw } from '$app/service-worker';
 import { immutable, assets, prerendered } from '$app/manifest';
 import { version } from '$app/env';
+import { cachesViejas, prefijoDeCache } from '../lib/pwa/caches';
 
-const CACHE = `kinetra-${version}`;
+// Su alcance es la carpeta donde vive: «/» en kinetra.essia.ninidev20.dev y «/kinetra/» en
+// ninidev20.dev, donde conviven otras apps del mismo origen: solo toca cachés con su prefijo.
+const PREFIJO = prefijoDeCache(new URL(sw.registration.scope).pathname);
+const CACHE = `${PREFIJO}${version}`;
 // Las rutas del manifiesto son relativas a la base de la app ('' es la página de inicio):
 // se convierten en rutas absolutas desde donde vive este service worker.
 const BASE = new URL('./', sw.location.href);
@@ -26,7 +30,7 @@ sw.addEventListener('activate', (evento) => {
 	evento.waitUntil(
 		caches
 			.keys()
-			.then((claves) => Promise.all(claves.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+			.then((claves) => Promise.all(cachesViejas(claves, CACHE, PREFIJO).map((c) => caches.delete(c))))
 			.then(() => sw.clients.claim())
 	);
 });
